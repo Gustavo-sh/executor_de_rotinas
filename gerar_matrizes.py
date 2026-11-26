@@ -16,7 +16,6 @@ set nocount on
 
 if object_id('tempdb..#ids_quebra_semanal') is not null drop table #ids_quebra_semanal;
 if object_id('tempdb..#fi') is not null drop table #fi;
-if object_id('tempdb..#ids_desconsiderar') is not null drop table #ids_desconsiderar;
 if object_id('tempdb..#im') is not null drop table #im;
 if object_id('tempdb..#limites_indicadores') is not null drop table #limites_indicadores;
 
@@ -52,44 +51,6 @@ where fi.formato is not null
 
 --------
 
----- ids desconsiderar ----
-
-select distinct *
-into #ids_desconsiderar
-from (values
-    (6,'fixos'),
-    (34,'fixos'),
-    (15,'fixos'),
-    (48,'fixos'),
-    (49,'fixos')
-) v(id_indicador, tipo_desconsiderar)
-
-union all
-
-select 
-    id_indicador,
-    'meta_mis' as tipo_desconsiderar
-from #fi fi
-where formula_meta not like '%fatorcalc%' and formula_meta not like '%meta%' and nome_indicador <> 'descontinuado'
-
-union all
-
-select distinct 
-    id_indicador,
-    'pausa' as tipo_desconsiderar
-from #fi fi
-where nome_indicador like '%pausa%'
-
-union all
-
-select distinct 
-    id_indicador,
-    'ids_tipo_horario' as tipo_desconsiderar
-from robbyson.rby.indicador (nolock)
-where tipo_medida_indicador = 'admin_generic_hour'
-
---------
-
 ---- import matriz ----
 
 select 
@@ -112,7 +73,7 @@ where dateadd(d, 1, eomonth(im.data_inicio, -1)) = dateadd(d, 1, eomonth(getdate
 and im.ativo > 0
 and not exists (
     select 1 
-    from #ids_desconsiderar d
+    from robbyson.dbo.ids_desconsiderar_sistema_matriz (nolock) d
     where d.id_indicador = im.id_indicador
 )
 create index ix_im on #im (id_indicador, atributo);
@@ -124,13 +85,14 @@ create index ix_im on #im (id_indicador, atributo);
 select *
 into #limites_indicadores
 from (values
-    (901,94,96.5)
+    (901,94,96.5),
+    (6,3,5)
 ) v(id_indicador, faixa_inferior, faixa_superior)
 
 --------
 
 ---- query final ----
-insert into robbysonmatriz.dbo.meta_variacao_sistema_matriz
+--insert into robbysonmatriz.dbo.meta_variacao_sistema_matriz
 select distinct
     cast(getdate() as date) as data_insercao,
     im.periodo,
@@ -206,7 +168,6 @@ and not exists (
 
 drop table #ids_quebra_semanal
 drop table #fi
-drop table #ids_desconsiderar
 drop table #im
 drop table #limites_indicadores
 """
@@ -218,7 +179,6 @@ set nocount on
 
 if object_id('tempdb..#ids_quebra_semanal') is not null drop table #ids_quebra_semanal;
 if object_id('tempdb..#fi') is not null drop table #fi;
-if object_id('tempdb..#ids_desconsiderar') is not null drop table #ids_desconsiderar;
 if object_id('tempdb..#sm') is not null drop table #sm;
 if object_id('tempdb..#limites_indicadores') is not null drop table #limites_indicadores;
 
@@ -255,44 +215,6 @@ where fi.formato is not null
 
 --------
 
----- ids desconsiderar ----
-
-select *
-into #ids_desconsiderar
-from (values
-    (6,'fixos'),
-    (34,'fixos'),
-    (15,'fixos'),
-    (48,'fixos'),
-    (49,'fixos')
-) v(id_indicador, tipo_desconsiderar)
-
-union all
-
-select 
-    id_indicador,
-    'meta_mis' as tipo_desconsiderar
-from #fi ti
-where formula_meta not like '%fatorcalc%' and formula_meta not like '%meta%' and nome_indicador <> 'descontinuado'
-
-union all
-
-select distinct 
-    id_indicador,
-    'pausa' as tipo_desconsiderar
-from #fi ti
-where nome_indicador like '%pausa%'
-
-union all
-
-select distinct 
-    id_indicador,
-    'ids_tipo_horario' as tipo_desconsiderar
-from robbyson.rby.indicador (nolock)
-where tipo_medida_indicador = 'admin_generic_hour'
-
---------
-
 ---- sistema matriz ----
 
 select 
@@ -314,7 +236,7 @@ left join #fi fi on fi.id_indicador = sm.id_indicador
 where periodo = dateadd(d, 1, eomonth(getdate(), -1)) 
 and not exists (
     select 1 
-    from #ids_desconsiderar d
+    from robbyson.dbo.ids_desconsiderar_sistema_matriz (nolock) d
     where d.id_indicador = sm.id_indicador
 )
 create index ix_sm on #sm (id_indicador, atributo);
@@ -326,13 +248,14 @@ create index ix_sm on #sm (id_indicador, atributo);
 select *
 into #limites_indicadores
 from (values
-    (901,94,96.5)
+    (901,94,96.5),
+    (6,3,5)
 ) v(id_indicador, faixa_inferior, faixa_superior)
 
 --------
 
 ---- query final ----
-insert into robbysonmatriz.dbo.meta_variacao_sistema_matriz
+--insert into robbysonmatriz.dbo.meta_variacao_sistema_matriz
 select distinct
     cast(getdate() as date) as data_insercao,
     sm.periodo,
@@ -368,8 +291,6 @@ select distinct
             end
     end as meta_variacao
 from #sm sm
-left join #fi ti
-    on ti.id_indicador = sm.id_indicador
 left join #fi fi
     on fi.id_indicador = sm.id_indicador
 left join robbyson.dbo.dados_historicos_sistema_matriz (nolock) dh
@@ -410,7 +331,6 @@ and not exists (
 
 drop table #ids_quebra_semanal
 drop table #fi
-drop table #ids_desconsiderar
 drop table #sm
 drop table #limites_indicadores
 """
